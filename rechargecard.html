@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Recharge Card Generator</title>
+  <link rel="stylesheet" href="rechargecard.css">
+</head>
+<body>
+
+  <div class="balance" id="balanceDisplay">Balance: ₦0</div>
+
+  <div class="amounts">
+    <button onclick="selectAmount(50)">₦50.00</button>
+    <button onclick="selectAmount(100)">₦100.00</button>
+    <button onclick="selectAmount(200)">₦200.00</button>
+    <button onclick="selectAmount(500)">₦500.00</button>
+    <button onclick="selectAmount(1000)">₦1000.00</button>
+    <button onclick="selectAmount(2000)">₦2000.00</button>
+  </div>
+
+  <select id="network">
+    <option value="MTN">MTN</option>
+    <option value="Airtel">Airtel</option>
+    <option value="GLO">GLO</option>
+    <option value="9mobile">9mobile</option>
+  </select>
+  
+  <div id="recharge">
+    <input type="text" id="amountInput" placeholder="Enter Amount" />
+    <button onclick="generateCard()">Generate Card</button>
+
+    <br><br>
+    <input type="text" id="ussdInput" placeholder="e.g. *555*123456789012#" />
+    <button onclick="loadCard()">Load Card</button>
+    </div>
+
+  <div class="card-display" id="cardDisplay"></div>
+
+  <div class="tab-buttons">
+    <button class="active" onclick="filterCards('all')">All Cards</button>
+    <button onclick="filterCards('used')">Used Cards</button>
+    <button onclick="filterCards('unused')">Unused Cards</button>
+  </div>
+
+  <table id="cardTable">
+    <thead>
+      <tr>
+        <th>SN</th>
+        <th>Provider</th>
+        <th>Amount</th>
+        <th>Used</th>
+        <th>Pin</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <script>
+    let cards = [];
+    let selectedAmount = 0;
+    let balance = 0;
+
+    // Maps service to prefix
+    const ussdPrefixMap = {
+      MTN: "*555*",
+      Airtel: "*126*",
+      GLO: "*123*",
+      Ninemobile: "*222*"
+    };
+
+    function selectAmount(amount) {
+      selectedAmount = amount;
+      document.getElementById("amountInput").value = amount;
+    }
+
+    function generateCard() {
+      const provider = document.getElementById("network").value;
+      const amount = document.getElementById("amountInput").value || selectedAmount;
+
+      if (!amount) {
+        alert("Please select or enter an amount.");
+        return;
+      }
+
+      const pin = Math.floor(100000000000 + Math.random() * 900000000000).toString();
+      const card = {
+        provider,
+        amount: parseInt(amount),
+        used: false,
+        pin
+      };
+
+      cards.push(card);
+      displayCard(card);
+      updateTable();
+    }
+
+    function displayCard(card) {
+      document.getElementById("cardDisplay").innerText =
+        `This is your code for ₦${card.amount} ${card.provider} card\n\n${card.pin}`;
+    }
+
+    function updateTable(filter = 'all') {
+      const tbody = document.querySelector("#cardTable tbody");
+      tbody.innerHTML = "";
+
+      cards
+        .filter(card => {
+          if (filter === 'all') return true;
+          if (filter === 'used') return card.used;
+          if (filter === 'unused') return !card.used;
+        })
+        .forEach((card, index) => {
+          const row = `<tr>
+            <td>${index + 1}</td>
+            <td>${card.provider}</td>
+            <td>${card.amount}</td>
+            <td>${card.used}</td>
+            <td>${card.pin}</td>
+          </tr>`;
+          tbody.innerHTML += row;
+        });
+
+      document.getElementById("balanceDisplay").innerText = `Balance: ₦${balance}`;
+    }
+
+    function filterCards(type) {
+      document.querySelectorAll(".tab-buttons button").forEach(btn => btn.classList.remove("active"));
+      event.target.classList.add("active");
+      updateTable(type);
+    }
+
+    function loadCard() {
+      const input = document.getElementById("ussdInput").value.trim();
+      const selectedNetwork = document.getElementById("network").value;
+      const correctPrefix = ussdPrefixMap[selectedNetwork];
+
+      if (!input.startsWith(correctPrefix)) {
+        alert(`This card is not for ${selectedNetwork} service.`);
+        return;
+      }
+
+      const match = input.match(/\*(\d{12})#/);
+      if (!match) {
+        alert("Invalid format. Use something like *555*123456789012#");
+        return;
+      }
+
+      const pin = match[1];
+      const card = cards.find(c => c.pin === pin);
+
+      if (!card) {
+        alert("Card not found.");
+        return;
+      }
+
+      if (card.provider !== selectedNetwork) {
+        alert(`This card is not for ${selectedNetwork}. It's for ${card.provider}.`);
+        return;
+      }
+
+      if (card.used) {
+        alert("This card has already been used.");
+        return;
+      }
+
+      card.used = true;
+      balance += card.amount;
+      alert(`Success! ₦${card.amount} loaded to ${card.provider} account.`);
+      updateTable();
+    }
+  </script>
+</body>
+</html>
+
+
+
